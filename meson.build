@@ -45,6 +45,7 @@ add_project_arguments(cpp_args, language : 'c')
 
 src_files = files(
   'src/main.c',
+  'src/bitmap_page_allocator.c',
 )
 
 executable('page_allocator',
