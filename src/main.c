@@ -1,6 +1,8 @@
 #include "bitmap_page_allocator.h"
-#include <stdlib.h> // for malloc
-#include <stdio.h>  // for printf
+#include <stdlib.h>  // for malloc
+#include <stdbool.h> // for bool
+#include <stddef.h>  // for size_t
+#include <stdio.h>   // for printf
 
 int
 main(int /*argc*/, char** /*argv*/)
@@ -17,10 +19,20 @@ main(int /*argc*/, char** /*argv*/)
         return 1;
     }
 
+    page_allocator_info(allocator);
+
     // Use it
     void* page1 = page_alloc(allocator);
+    printf("page1=%p, is_page_allocated=%d\n", page1, is_page_allocated(allocator, page1));
+
+    page_allocator_info(allocator);
+
     void* page2 = page_alloc(allocator);
-    page_free(allocator, page1);
+    printf("page2=%p, is_page_allocated=%d\n", page2, is_page_allocated(allocator, page2));
+
+    page_allocator_info(allocator);
+
+    // page_free(allocator, page1);
 
     // Clean up when done
     page_allocator_destroy(allocator);
