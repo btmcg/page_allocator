@@ -65,7 +65,7 @@ page_allocator_create(void* mem, size_t size)
         ++bitmaps_needed;
     }
     PageAllocator* pa = malloc(sizeof(PageAllocator));
-    pa->bitmap = malloc(bitmaps_needed);
+    pa->bitmap = calloc(bitmaps_needed, sizeof(uint64_t));
     pa->memory_region = mem;
     pa->total_pages = pa->free_pages = pages_needed;
     pa->last_alloc_index = SIZE_MAX;
@@ -100,7 +100,7 @@ page_alloc(PageAllocator* pa)
     Location loc;
     get_location_from_page(page_to_alloc, &loc);
     pa->bitmap[loc.bitmap_num] |= (1 << loc.bit);
-    return pa->memory_region + (PAGE_SIZE * page_to_alloc);
+    return (uint8_t*)pa->memory_region + (PAGE_SIZE * page_to_alloc);
 }
 
 // allocate multiple contiguous pages (useful for large buffers)
@@ -141,8 +141,8 @@ page_free(PageAllocator* pa, void* page)
 void
 page_free_multiple(PageAllocator* pa, void* page, size_t num_pages)
 {
-    for (int i = 0; i < num_pages; ++i) {
-        page_free(pa, page + (i * PAGE_SIZE));
+    for (size_t i = 0; i < num_pages; ++i) {
+        page_free(pa, (uint8_t*)page + (i * PAGE_SIZE));
     }
 }
 

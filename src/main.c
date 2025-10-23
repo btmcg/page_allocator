@@ -39,11 +39,11 @@ main(int /*argc*/, char** /*argv*/)
     page_allocator_info(allocator);
 
 
-    page1 = page_alloc_multiple(allocator, 5);
-    printf("page1=%p, is_page_allocated=%d\n", page1, is_page_allocated(allocator, page1));
+    void* new_segment = page_alloc_multiple(allocator, 5);
+    printf("new_segment=%p, is_page_allocated=%d\n", new_segment, is_page_allocated(allocator, new_segment));
     page_allocator_info(allocator);
 
-    page_free_multiple(allocator, page1, 5);
+    page_free_multiple(allocator, new_segment, 5);
     page_allocator_info(allocator);
 
     // Clean up when done
