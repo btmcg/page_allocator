@@ -105,19 +105,46 @@ page_alloc(PageAllocator* pa)
 
 // allocate multiple contiguous pages (useful for large buffers)
 void*
-page_alloc_multiple(PageAllocator*, size_t num_pages)
+page_alloc_multiple(PageAllocator* pa, size_t num_pages)
 {
-    return NULL;
+    if (pa->free_pages < num_pages) {
+        fprintf(stderr, "not enough contiguous free pages\n");
+        return NULL;
+    }
+
+    void* first_page = page_alloc(pa);
+
+    int pages_to_alloc = num_pages - 1;
+
+    while (pages_to_alloc > 0) {
+        if (page_alloc(pa) == NULL) {
+            fprintf(stderr, "something bad happened");
+            return NULL;
+        }
+        --pages_to_alloc;
+    }
+
+    return first_page;
 }
 
 // free allocated pages
 void
-page_free(PageAllocator*, void* page)
-{}
+page_free(PageAllocator* pa, void* page)
+{
+    Location loc;
+    get_location_from_addr(pa, page, &loc);
+
+    ++pa->free_pages;
+    pa->bitmap[loc.bitmap_num] |= (1 << loc.bit);
+}
 
 void
-page_free_multiple(PageAllocator*, void* page, size_t num_pages)
-{}
+page_free_multiple(PageAllocator* pa, void* page, size_t num_pages)
+{
+    for (int i = 0; i < num_pages; ++i) {
+        page_free(pa, page + (i * PAGE_SIZE));
+    }
+}
 
 size_t
 get_free_pages_count(PageAllocator* pa)
