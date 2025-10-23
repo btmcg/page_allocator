@@ -35,7 +35,7 @@ main(int /*argc*/, char** /*argv*/)
     page_free(allocator, page1);
     page_allocator_info(allocator);
 
-    page_free(allocator, page1);
+    page_free(allocator, page2);
     page_allocator_info(allocator);
 
 
