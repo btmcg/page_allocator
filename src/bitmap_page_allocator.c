@@ -83,6 +83,7 @@ page_allocator_destroy(PageAllocator* pa)
 void*
 page_alloc(PageAllocator* pa)
 {
+    // TODO: search for first free page and allocate it
     if (pa->free_pages == 0) {
         fprintf(stderr, "out of pages\n");
         return NULL;
@@ -107,6 +108,7 @@ page_alloc(PageAllocator* pa)
 void*
 page_alloc_multiple(PageAllocator* pa, size_t num_pages)
 {
+    // TODO: search for first area of contiguous num_pages pages
     if (pa->free_pages < num_pages) {
         fprintf(stderr, "not enough contiguous free pages\n");
         return NULL;
