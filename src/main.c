@@ -45,13 +45,14 @@ main(int /*argc*/, char** /*argv*/)
     printf("new_segment=%p, is_page_allocated=%d\n", new_segment, is_page_allocated(allocator, new_segment));
     page_allocator_info(allocator);
 
-    // page_free_multiple(allocator, new_segment, 5);
-    // page_allocator_info(allocator);
+    page_free_multiple(allocator, new_segment, 10);
+    page_allocator_info(allocator);
 
-    // Clean up when done
-    // page_allocator_destroy(allocator);
 
-    // free(memory_region);
+
+    // cleanup
+    page_allocator_destroy(allocator);
+    free(memory_region);
 
     return 0;
 }
