@@ -145,7 +145,14 @@ page_allocator_create(void* mem, size_t size)
         ++bitmaps_needed;
     }
     PageAllocator* pa = malloc(sizeof(PageAllocator));
+    if (pa == NULL) {
+        return NULL;
+    }
     pa->bitmap = calloc(bitmaps_needed, sizeof(uint64_t));
+    if (pa->bitmap == NULL) {
+        free(pa);
+        return NULL;
+    }
     pa->memory_region = mem;
     pa->total_pages = pa->free_pages = pages_needed;
     pa->last_alloc_index = 0;
@@ -177,7 +184,7 @@ page_alloc(PageAllocator* pa)
 
     Location loc;
     get_location_from_page(page_to_alloc, &loc);
-    pa->bitmap[loc.bitmap_num] |= (1 << loc.bit);
+    pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
     return (uint8_t*)pa->memory_region + (PAGE_SIZE * page_to_alloc);
 }
 
@@ -210,7 +217,7 @@ page_free(PageAllocator* pa, void* page)
     get_location_from_addr(pa, page, &loc);
 
     ++pa->free_pages;
-    pa->bitmap[loc.bitmap_num] |= (1 << loc.bit);
+    pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
 }
 
 void
@@ -238,7 +245,7 @@ is_page_allocated(PageAllocator* pa, void* page)
 {
     Location loc;
     get_location_from_addr(pa, page, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1 << loc.bit);
+    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit);
 }
 
 bool
@@ -250,5 +257,5 @@ is_page_num_allocated(PageAllocator* pa, size_t page_num)
 
     Location loc;
     get_location_from_page(page_num, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1 << loc.bit);
+    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit);
 }
