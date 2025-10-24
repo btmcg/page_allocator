@@ -266,7 +266,7 @@ is_page_allocated(PageAllocator const* pa, void* page)
 {
     Location loc;
     get_location_from_addr(pa, page, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit) != 0;
+    return (pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit)) != 0;
 }
 
 bool
@@ -278,5 +278,5 @@ is_page_num_allocated(PageAllocator const* pa, size_t page_num)
 
     Location loc;
     get_location_from_page(page_num, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit) != 0;
+    return (pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit)) != 0;
 }
