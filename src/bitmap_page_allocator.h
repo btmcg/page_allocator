@@ -20,7 +20,10 @@ void page_free_multiple(PageAllocator*, void* page, size_t num_pages);
 size_t get_free_pages_count(PageAllocator*);
 size_t get_total_pages_count(PageAllocator*);
 bool is_page_allocated(PageAllocator*, void* page);
+bool is_page_num_allocated(PageAllocator*, size_t page_num);
 
 
 
 void page_allocator_info(PageAllocator*);
+size_t find_next_free_page(PageAllocator*, size_t begin);
+size_t find_next_free_contiguous_pages(PageAllocator*, size_t begin, size_t num_contiguous);
