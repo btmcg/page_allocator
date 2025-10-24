@@ -41,16 +41,6 @@ get_location_from_page(size_t page_num, Location* loc)
     loc->bit = loc->page % BITS_PER_UINT64;
 }
 
-// return NULL on failure
-static void*
-get_page_from_page_number(PageAllocator* pa, size_t page_num)
-{
-    if (page_num > pa->total_pages) {
-        return NULL;
-    }
-    return (uint8_t*)pa->memory_region + page_num;
-}
-
 // returns SIZE_MAX if none found or if error
 size_t
 find_next_free_page(PageAllocator* pa, size_t begin)

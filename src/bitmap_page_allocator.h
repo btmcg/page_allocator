@@ -1,4 +1,6 @@
 // bitmap_page_allocator.h
+#pragma once
+
 #include <stdbool.h> // for bool
 #include <stddef.h>  // for size_t
 
