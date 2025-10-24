@@ -25,7 +25,7 @@ typedef struct
 } Location;
 
 static void
-get_location_from_addr(PageAllocator* pa, void* addr, Location* loc)
+get_location_from_addr(PageAllocator const* pa, void* addr, Location* loc)
 {
     ptrdiff_t ptr_diff = (uint8_t*)addr - (uint8_t*)pa->memory_region;
     loc->page = ptr_diff / PAGE_SIZE;
@@ -43,7 +43,7 @@ get_location_from_page(size_t page_num, Location* loc)
 
 // returns SIZE_MAX if none found or if error
 size_t
-find_next_free_page(PageAllocator* pa, size_t begin)
+find_next_free_page(PageAllocator const* pa, size_t begin)
 {
     // starting at begin, search for a free page, wrapping around to
     // page 0 once get_total_pages_count is hit. if we hit begin again,
@@ -68,7 +68,7 @@ find_next_free_page(PageAllocator* pa, size_t begin)
 
 // returns SIZE_MAX if none found or if error
 size_t
-find_next_free_contiguous_pages(PageAllocator* pa, size_t begin, size_t num_contiguous)
+find_next_free_contiguous_pages(PageAllocator const* pa, size_t begin, size_t num_contiguous)
 {
     // perform 2 scans, 1 from begin to total_pages and another from 0
     // to begin
@@ -123,7 +123,7 @@ find_next_free_contiguous_pages(PageAllocator* pa, size_t begin, size_t num_cont
 }
 
 void
-page_allocator_info(PageAllocator* pa)
+page_allocator_info(PageAllocator const* pa)
 {
     printf("PageAllocator{memory_region=%p, total_pages=%zu, free_pages=%zu, last_alloc_index=%zu, total_free_size=%zu}\n",
             pa->memory_region, pa->total_pages, pa->free_pages, pa->last_alloc_index,
@@ -250,27 +250,27 @@ page_free_multiple(PageAllocator* pa, void* page, size_t num_pages)
 }
 
 size_t
-get_free_pages_count(PageAllocator* pa)
+get_free_pages_count(PageAllocator const* pa)
 {
     return pa->free_pages;
 }
 
 size_t
-get_total_pages_count(PageAllocator* pa)
+get_total_pages_count(PageAllocator const* pa)
 {
     return pa->total_pages;
 }
 
 bool
-is_page_allocated(PageAllocator* pa, void* page)
+is_page_allocated(PageAllocator const* pa, void* page)
 {
     Location loc;
     get_location_from_addr(pa, page, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit);
+    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit) != 0;
 }
 
 bool
-is_page_num_allocated(PageAllocator* pa, size_t page_num)
+is_page_num_allocated(PageAllocator const* pa, size_t page_num)
 {
     if (page_num >= get_total_pages_count(pa)) {
         return false;
@@ -278,5 +278,5 @@ is_page_num_allocated(PageAllocator* pa, size_t page_num)
 
     Location loc;
     get_location_from_page(page_num, &loc);
-    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit);
+    return pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit) != 0;
 }
