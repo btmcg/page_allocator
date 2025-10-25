@@ -66,34 +66,11 @@ flpa_page_alloc(FLPA* pa)
 }
 
 // allocate multiple contiguous pages (useful for large buffers)
-void*
-flpa_page_alloc_multiple(FLPA* pa, size_t num_pages)
-{
-    return NULL;
-    // if (pa->free_pages < num_pages) {
-    //     fprintf(stderr, "not enough free pages\n");
-    //     return NULL;
-    // }
-
-    // size_t page_to_alloc = find_next_free_contiguous_pages(pa, pa->last_alloc_index, num_pages);
-    // if (page_to_alloc == SIZE_MAX) {
-    //     fprintf(stderr, "not enough contiguous free pages\n");
-    //     return NULL;
-    // }
-    // assert(page_to_alloc + num_pages <= pa->total_pages);
-
-    // pa->last_alloc_index = page_to_alloc;
-    // pa->free_pages -= num_pages;
-
-    // // set all the bit directly
-    // for (size_t i = 0; i < num_pages; ++i) {
-    //     Location loc;
-    //     get_location_from_page(page_to_alloc + i, &loc);
-    //     pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
-    // }
-
-    // return (uint8_t*)pa->memory_region + (PAGE_SIZE * page_to_alloc);
-}
+// void*
+// flpa_page_alloc_multiple(FLPA* pa, size_t num_pages)
+// {
+//     return NULL;
+// }
 
 // free allocated pages
 void
@@ -112,13 +89,10 @@ flpa_page_free(FLPA* pa, void* page)
     // }
 }
 
-void
-flpa_page_free_multiple(FLPA* pa, void* page, size_t num_pages)
-{
-    // for (size_t i = 0; i < num_pages; ++i) {
-    //     page_free(pa, (uint8_t*)page + (i * PAGE_SIZE));
-    // }
-}
+// void
+// flpa_page_free_multiple(FLPA* pa, void* page, size_t num_pages)
+// {
+// }
 
 // size_t
 // get_free_pages_count(FLPA const* pa)

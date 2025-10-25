@@ -26,11 +26,11 @@ void flpa_destroy(FLPA*);
 void* flpa_page_alloc(FLPA*);
 
 // allocate multiple contiguous pages (useful for large buffers)
-void* flpa_page_alloc_multiple(FLPA*, size_t num_pages);
+// void* flpa_page_alloc_multiple(FLPA*, size_t num_pages);
 
 // free allocated pages
 void flpa_page_free(FLPA*, void* page);
-void flpa_page_free_multiple(FLPA*, void* page, size_t num_pages);
+// void flpa_page_free_multiple(FLPA*, void* page, size_t num_pages);
 
 size_t flpa_get_free_pages_count(FLPA const*);
 size_t flpa_get_total_pages_count(FLPA const*);
@@ -38,5 +38,5 @@ bool flpa_is_page_allocated(FLPA const*, void* page);
 bool flpa_is_page_num_allocated(FLPA const*, size_t page_num);
 
 void flpa_info(FLPA const*);
-size_t flpa_find_next_free_page(FLPA const*, size_t begin);
-size_t flpa_find_next_free_contiguous_pages(FLPA const*, size_t begin, size_t num_contiguous);
+// size_t flpa_find_next_free_page(FLPA const*, size_t begin);
+// size_t flpa_find_next_free_contiguous_pages(FLPA const*, size_t begin, size_t num_contiguous);
