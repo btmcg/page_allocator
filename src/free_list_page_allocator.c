@@ -12,7 +12,7 @@ void
 flpa_info(FLPA const* pa)
 {
     printf("FLPA(free_list=%p, memory_region=%p, total_pages=%zu, free_pages=%zu, total_free_size=%zu)\n",
-            pa->free_list, pa->memory_region, pa->total_pages, pa->free_pages,
+            (void const*)&pa->free_list, pa->memory_region, pa->total_pages, pa->free_pages,
             pa->free_pages * PAGE_SIZE);
 }
 
@@ -23,16 +23,6 @@ flpa_create(void* mem, size_t size)
     if (size % PAGE_SIZE > 0) {
         ++pages_needed;
     }
-
-    // size_t bitmaps_needed = pages_needed / BITS_PER_UINT64;
-    // if (pages_needed % BITS_PER_UINT64 > 0) {
-    //     ++bitmaps_needed;
-    // }
-
-    // if (pages_needed == 0 || bitmaps_needed == 0) {
-    //     fprintf(stderr, "memory size too small to create any pages\n");
-    //     return NULL;
-    // }
 
     FLPA* pa = malloc(sizeof(FLPA));
     if (pa == NULL) {
@@ -46,8 +36,7 @@ flpa_create(void* mem, size_t size)
 void
 flpa_destroy(FLPA* pa)
 {
-    // free(pa->bitmap);
-    // free(pa);
+    free(pa);
 }
 
 // allocate single page
