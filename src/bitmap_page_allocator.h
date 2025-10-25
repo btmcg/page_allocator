@@ -3,28 +3,44 @@
 
 #include <stdbool.h> // for bool
 #include <stddef.h>  // for size_t
+#include <stdint.h>
 
-typedef struct PageAllocator PageAllocator;
+typedef struct BMPA
+{
+    uint64_t* bitmap;    // ptr to bitmap array
+    void* memory_region; // actual memory
+    size_t total_pages;  // how many pages are in my region
+    size_t free_pages;   // how many pages are currently free
+    size_t last_alloc_index;
+} BMPA;
 
-PageAllocator* page_allocator_create(void* mem, size_t size);
+typedef struct
+{
+    size_t page;
+    size_t bitmap_num;
+    size_t bit;
+} BMPA_Location;
 
-void page_allocator_destroy(PageAllocator*);
+
+BMPA* bmpa_create(void* mem, size_t size);
+
+void bmpa_destroy(BMPA*);
 
 // allocate single page
-void* page_alloc(PageAllocator*);
+void* bmpa_page_alloc(BMPA*);
 
 // allocate multiple contiguous pages (useful for large buffers)
-void* page_alloc_multiple(PageAllocator*, size_t num_pages);
+void* bmpa_page_alloc_multiple(BMPA*, size_t num_pages);
 
 // free allocated pages
-void page_free(PageAllocator*, void* page);
-void page_free_multiple(PageAllocator*, void* page, size_t num_pages);
+void bmpa_page_free(BMPA*, void* page);
+void bmpa_page_free_multiple(BMPA*, void* page, size_t num_pages);
 
-size_t get_free_pages_count(PageAllocator const*);
-size_t get_total_pages_count(PageAllocator const*);
-bool is_page_allocated(PageAllocator const*, void* page);
-bool is_page_num_allocated(PageAllocator const*, size_t page_num);
+size_t bmpa_get_free_pages_count(BMPA const*);
+size_t bmpa_get_total_pages_count(BMPA const*);
+bool bmpa_is_page_allocated(BMPA const*, void* page);
+bool bmpa_is_page_num_allocated(BMPA const*, size_t page_num);
 
-void page_allocator_info(PageAllocator const*);
-size_t find_next_free_page(PageAllocator const*, size_t begin);
-size_t find_next_free_contiguous_pages(PageAllocator const*, size_t begin, size_t num_contiguous);
+void bmpa_info(BMPA const*);
+size_t bmpa_find_next_free_page(BMPA const*, size_t begin);
+size_t bmpa_find_next_free_contiguous_pages(BMPA const*, size_t begin, size_t num_contiguous);

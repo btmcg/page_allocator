@@ -2,30 +2,13 @@
 #include "bitmap_page_allocator.h"
 #include <stdlib.h>
 #include <assert.h>
-#include <stdint.h>
 #include <stdio.h>
 
 #define PAGE_SIZE       4096
 #define BITS_PER_UINT64 64
 
-struct PageAllocator
-{
-    uint64_t* bitmap;    // ptr to bitmap array
-    void* memory_region; // actual memory
-    size_t total_pages;  // how many pages are in my region
-    size_t free_pages;   // how many pages are currently free
-    size_t last_alloc_index;
-};
-
-typedef struct
-{
-    size_t page;
-    size_t bitmap_num;
-    size_t bit;
-} Location;
-
 static void
-get_location_from_addr(PageAllocator const* pa, void* addr, Location* loc)
+bmpa_get_location_from_addr(BMPA const* pa, void* addr, BMPA_Location* loc)
 {
     ptrdiff_t ptr_diff = (uint8_t*)addr - (uint8_t*)pa->memory_region;
     loc->page = ptr_diff / PAGE_SIZE;
@@ -34,7 +17,7 @@ get_location_from_addr(PageAllocator const* pa, void* addr, Location* loc)
 }
 
 static void
-get_location_from_page(size_t page_num, Location* loc)
+bmpa_get_location_from_page(size_t page_num, BMPA_Location* loc)
 {
     loc->page = page_num;
     loc->bitmap_num = loc->page / BITS_PER_UINT64;
@@ -43,12 +26,12 @@ get_location_from_page(size_t page_num, Location* loc)
 
 // returns SIZE_MAX if none found or if error
 size_t
-find_next_free_page(PageAllocator const* pa, size_t begin)
+bmpa_find_next_free_page(BMPA const* pa, size_t begin)
 {
     // starting at begin, search for a free page, wrapping around to
     // page 0 once get_total_pages_count is hit. if we hit begin again,
     // then no free pages were found. otherwise, return first free page
-    size_t total_pages = get_total_pages_count(pa);
+    size_t total_pages = bmpa_get_total_pages_count(pa);
     if (total_pages == 0) {
         return SIZE_MAX;
     }
@@ -59,7 +42,7 @@ find_next_free_page(PageAllocator const* pa, size_t begin)
 
     for (size_t i = 0; i < total_pages; ++i) {
         size_t cur_page = (begin + i) % total_pages;
-        if (!is_page_num_allocated(pa, cur_page)) {
+        if (!bmpa_is_page_num_allocated(pa, cur_page)) {
             return cur_page;
         }
     }
@@ -68,11 +51,11 @@ find_next_free_page(PageAllocator const* pa, size_t begin)
 
 // returns SIZE_MAX if none found or if error
 size_t
-find_next_free_contiguous_pages(PageAllocator const* pa, size_t begin, size_t num_contiguous)
+bmpa_find_next_free_contiguous_pages(BMPA const* pa, size_t begin, size_t num_contiguous)
 {
     // perform 2 scans, 1 from begin to total_pages and another from 0
     // to begin
-    size_t total_pages = get_total_pages_count(pa);
+    size_t total_pages = bmpa_get_total_pages_count(pa);
 
     if (num_contiguous == 0) {
         return SIZE_MAX;
@@ -89,7 +72,7 @@ find_next_free_contiguous_pages(PageAllocator const* pa, size_t begin, size_t nu
 
     // scan 1: from begin to end of memory
     for (size_t p = begin; p < total_pages; ++p) {
-        if (!is_page_num_allocated(pa, p)) {
+        if (!bmpa_is_page_num_allocated(pa, p)) {
             if (consecutive_count == 0) {
                 run_start = p;
             }
@@ -105,7 +88,7 @@ find_next_free_contiguous_pages(PageAllocator const* pa, size_t begin, size_t nu
 
     // scan 2: from 0 to begin
     for (size_t p = 0; p < begin; ++p) {
-        if (!is_page_num_allocated(pa, p)) {
+        if (!bmpa_is_page_num_allocated(pa, p)) {
             if (consecutive_count == 0) {
                 run_start = p;
             }
@@ -123,15 +106,15 @@ find_next_free_contiguous_pages(PageAllocator const* pa, size_t begin, size_t nu
 }
 
 void
-page_allocator_info(PageAllocator const* pa)
+bmpa_info(BMPA const* pa)
 {
-    printf("PageAllocator{memory_region=%p, total_pages=%zu, free_pages=%zu, last_alloc_index=%zu, total_free_size=%zu}\n",
+    printf("BMPA{memory_region=%p, total_pages=%zu, free_pages=%zu, last_alloc_index=%zu, total_free_size=%zu}\n",
             pa->memory_region, pa->total_pages, pa->free_pages, pa->last_alloc_index,
             pa->free_pages * PAGE_SIZE);
 }
 
-PageAllocator*
-page_allocator_create(void* mem, size_t size)
+BMPA*
+bmpa_create(void* mem, size_t size)
 {
     size_t pages_needed = size / PAGE_SIZE;
     if (size % PAGE_SIZE > 0) {
@@ -148,7 +131,7 @@ page_allocator_create(void* mem, size_t size)
         return NULL;
     }
 
-    PageAllocator* pa = malloc(sizeof(PageAllocator));
+    BMPA* pa = malloc(sizeof(BMPA));
     if (pa == NULL) {
         return NULL;
     }
@@ -164,7 +147,7 @@ page_allocator_create(void* mem, size_t size)
 }
 
 void
-page_allocator_destroy(PageAllocator* pa)
+bmpa_destroy(BMPA* pa)
 {
     free(pa->bitmap);
     free(pa);
@@ -172,39 +155,40 @@ page_allocator_destroy(PageAllocator* pa)
 
 // allocate single page
 void*
-page_alloc(PageAllocator* pa)
+bmpa_page_alloc(BMPA* pa)
 {
     if (pa->free_pages == 0) {
         fprintf(stderr, "out of pages\n");
         return NULL;
     }
 
-    size_t page_to_alloc = find_next_free_page(pa, pa->last_alloc_index);
+    size_t page_to_alloc = bmpa_find_next_free_page(pa, pa->last_alloc_index);
     if (page_to_alloc == SIZE_MAX) {
         fprintf(stderr, "out of pages (fragmentation?)\n");
         return NULL;
     }
-    assert(page_to_alloc < get_total_pages_count(pa));
+    assert(page_to_alloc < bmpa_get_total_pages_count(pa));
 
     pa->last_alloc_index = page_to_alloc;
     --pa->free_pages;
 
-    Location loc;
-    get_location_from_page(page_to_alloc, &loc);
+    BMPA_Location loc;
+    bmpa_get_location_from_page(page_to_alloc, &loc);
     pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
     return (uint8_t*)pa->memory_region + (PAGE_SIZE * page_to_alloc);
 }
 
 // allocate multiple contiguous pages (useful for large buffers)
 void*
-page_alloc_multiple(PageAllocator* pa, size_t num_pages)
+bmpa_page_alloc_multiple(BMPA* pa, size_t num_pages)
 {
     if (pa->free_pages < num_pages) {
         fprintf(stderr, "not enough free pages\n");
         return NULL;
     }
 
-    size_t page_to_alloc = find_next_free_contiguous_pages(pa, pa->last_alloc_index, num_pages);
+    size_t page_to_alloc
+            = bmpa_find_next_free_contiguous_pages(pa, pa->last_alloc_index, num_pages);
     if (page_to_alloc == SIZE_MAX) {
         fprintf(stderr, "not enough contiguous free pages\n");
         return NULL;
@@ -216,8 +200,8 @@ page_alloc_multiple(PageAllocator* pa, size_t num_pages)
 
     // set all the bit directly
     for (size_t i = 0; i < num_pages; ++i) {
-        Location loc;
-        get_location_from_page(page_to_alloc + i, &loc);
+        BMPA_Location loc;
+        bmpa_get_location_from_page(page_to_alloc + i, &loc);
         pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
     }
 
@@ -226,13 +210,13 @@ page_alloc_multiple(PageAllocator* pa, size_t num_pages)
 
 // free allocated pages
 void
-page_free(PageAllocator* pa, void* page)
+bmpa_page_free(BMPA* pa, void* page)
 {
-    Location loc;
-    get_location_from_addr(pa, page, &loc);
+    BMPA_Location loc;
+    bmpa_get_location_from_addr(pa, page, &loc);
 
     // check if it's already free before incrementing count
-    if (is_page_num_allocated(pa, loc.page)) {
+    if (bmpa_is_page_num_allocated(pa, loc.page)) {
         ++pa->free_pages;
         pa->bitmap[loc.bitmap_num] &= ~(1ULL << loc.bit);
     } else {
@@ -242,41 +226,41 @@ page_free(PageAllocator* pa, void* page)
 }
 
 void
-page_free_multiple(PageAllocator* pa, void* page, size_t num_pages)
+bmpa_page_free_multiple(BMPA* pa, void* page, size_t num_pages)
 {
     for (size_t i = 0; i < num_pages; ++i) {
-        page_free(pa, (uint8_t*)page + (i * PAGE_SIZE));
+        bmpa_page_free(pa, (uint8_t*)page + (i * PAGE_SIZE));
     }
 }
 
 size_t
-get_free_pages_count(PageAllocator const* pa)
+bmpa_get_free_pages_count(BMPA const* pa)
 {
     return pa->free_pages;
 }
 
 size_t
-get_total_pages_count(PageAllocator const* pa)
+bmpa_get_total_pages_count(BMPA const* pa)
 {
     return pa->total_pages;
 }
 
 bool
-is_page_allocated(PageAllocator const* pa, void* page)
+bmpa_is_page_allocated(BMPA const* pa, void* page)
 {
-    Location loc;
-    get_location_from_addr(pa, page, &loc);
+    BMPA_Location loc;
+    bmpa_get_location_from_addr(pa, page, &loc);
     return (pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit)) != 0;
 }
 
 bool
-is_page_num_allocated(PageAllocator const* pa, size_t page_num)
+bmpa_is_page_num_allocated(BMPA const* pa, size_t page_num)
 {
-    if (page_num >= get_total_pages_count(pa)) {
+    if (page_num >= bmpa_get_total_pages_count(pa)) {
         return false;
     }
 
-    Location loc;
-    get_location_from_page(page_num, &loc);
+    BMPA_Location loc;
+    bmpa_get_location_from_page(page_num, &loc);
     return (pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit)) != 0;
 }
