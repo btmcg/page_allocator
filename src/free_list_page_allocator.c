@@ -11,20 +11,18 @@
 void
 flpa_info(FLPA const* pa)
 {
-    printf("FLPA{}\n");
-    // printf("FLPA{memory_region=%p, total_pages=%zu, free_pages=%zu, last_alloc_index=%zu, total_free_size=%zu}\n",
-    //         pa->memory_region, pa->total_pages, pa->free_pages, pa->last_alloc_index,
-    //         pa->free_pages * PAGE_SIZE);
+    printf("FLPA(free_list=%p, memory_region=%p, total_pages=%zu, free_pages=%zu, total_free_size=%zu)\n",
+            pa->free_list, pa->memory_region, pa->total_pages, pa->free_pages,
+            pa->free_pages * PAGE_SIZE);
 }
 
 FLPA*
 flpa_create(void* mem, size_t size)
 {
-    return NULL;
-    // size_t pages_needed = size / PAGE_SIZE;
-    // if (size % PAGE_SIZE > 0) {
-    //     ++pages_needed;
-    // }
+    size_t pages_needed = size / PAGE_SIZE;
+    if (size % PAGE_SIZE > 0) {
+        ++pages_needed;
+    }
 
     // size_t bitmaps_needed = pages_needed / BITS_PER_UINT64;
     // if (pages_needed % BITS_PER_UINT64 > 0) {
@@ -36,19 +34,13 @@ flpa_create(void* mem, size_t size)
     //     return NULL;
     // }
 
-    // FLPA* pa = malloc(sizeof(FLPA));
-    // if (pa == NULL) {
-    //     return NULL;
-    // }
-    // pa->bitmap = calloc(bitmaps_needed, sizeof(uint64_t));
-    // if (pa->bitmap == NULL) {
-    //     free(pa);
-    //     return NULL;
-    // }
-    // pa->memory_region = mem;
-    // pa->total_pages = pa->free_pages = pages_needed;
-    // pa->last_alloc_index = 0;
-    // return pa;
+    FLPA* pa = malloc(sizeof(FLPA));
+    if (pa == NULL) {
+        return NULL;
+    }
+    pa->memory_region = mem;
+    pa->total_pages = pa->free_pages = pages_needed;
+    return pa;
 }
 
 void

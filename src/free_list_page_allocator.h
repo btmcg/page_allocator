@@ -16,7 +16,6 @@ typedef struct FLPA
     void* memory_region;     // start of managed memory
     size_t total_pages;      // how many pages are in my region
     size_t free_pages;       // how many pages are currently free
-    size_t last_alloc_index;
 } FLPA;
 
 FLPA* flpa_create(void* mem, size_t size);
