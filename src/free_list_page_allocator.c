@@ -30,6 +30,21 @@ flpa_create(void* mem, size_t size)
     }
     pa->memory_region = mem;
     pa->total_pages = pa->free_pages = pages_needed;
+
+    // link all pages together by looping thru memory region, casting
+    // each page to a FreePage* and then setting it's next pointer to
+    // point to the following page.
+    uint8_t* page = (uint8_t*)mem;
+    FLPA_FreePage* free_page = (FLPA_FreePage*)page;
+    pa->free_list = free_page;
+    for (size_t i = 1; i < pages_needed; ++i) {
+        page += PAGE_SIZE;
+        FLPA_FreePage* new_page = (FLPA_FreePage*)page;
+        free_page->next = new_page;
+        free_page = new_page;
+    }
+    free_page->next = NULL;
+
     return pa;
 }
 
@@ -43,26 +58,15 @@ flpa_destroy(FLPA* pa)
 void*
 flpa_page_alloc(FLPA* pa)
 {
-    return NULL;
-    // if (pa->free_pages == 0) {
-    //     fprintf(stderr, "out of pages\n");
-    //     return NULL;
-    // }
+    if (pa->free_list == NULL) {
+        // out of memory
+        return NULL;
+    }
 
-    // size_t page_to_alloc = find_next_free_page(pa, pa->last_alloc_index);
-    // if (page_to_alloc == SIZE_MAX) {
-    //     fprintf(stderr, "out of pages (fragmentation?)\n");
-    //     return NULL;
-    // }
-    // assert(page_to_alloc < get_total_pages_count(pa));
-
-    // pa->last_alloc_index = page_to_alloc;
-    // --pa->free_pages;
-
-    // Location loc;
-    // get_location_from_page(page_to_alloc, &loc);
-    // pa->bitmap[loc.bitmap_num] |= (1ULL << loc.bit);
-    // return (uint8_t*)pa->memory_region + (PAGE_SIZE * page_to_alloc);
+    FLPA_FreePage* head = pa->free_list;
+    pa->free_list = pa->free_list->next;
+    --pa->free_pages;
+    return head;
 }
 
 // allocate multiple contiguous pages (useful for large buffers)
@@ -76,17 +80,15 @@ flpa_page_alloc(FLPA* pa)
 void
 flpa_page_free(FLPA* pa, void* page)
 {
-    // Location loc;
-    // get_location_from_addr(pa, page, &loc);
-
-    // // check if it's already free before incrementing count
-    // if (is_page_num_allocated(pa, loc.page)) {
-    //     ++pa->free_pages;
-    //     pa->bitmap[loc.bitmap_num] &= ~(1ULL << loc.bit);
-    // } else {
-    //     // warn about double free
-    //     fprintf(stderr, "warning: double free or bad free of page %zu\n", loc.page);
-    // }
+    if (!flpa_is_page_allocated(pa, page)) {
+        // page is already free
+        fprintf(stderr, "double free at %p\n", page);
+        return;
+    }
+    FLPA_FreePage* free_page = page;
+    free_page->next = pa->free_list;
+    pa->free_list = free_page;
+    ++pa->free_pages;
 }
 
 // void
@@ -94,25 +96,31 @@ flpa_page_free(FLPA* pa, void* page)
 // {
 // }
 
-// size_t
-// get_free_pages_count(FLPA const* pa)
-// {
-//     return pa->free_pages;
-// }
+size_t
+flpa_get_free_pages_count(FLPA const* pa)
+{
+    return pa->free_pages;
+}
 
-// size_t
-// get_total_pages_count(FLPA const* pa)
-// {
-//     return pa->total_pages;
-// }
+size_t
+flpa_get_total_pages_count(FLPA const* pa)
+{
+    return pa->total_pages;
+}
 
-// bool
-// is_page_allocated(FLPA const* pa, void* page)
-// {
-//     Location loc;
-//     get_location_from_addr(pa, page, &loc);
-//     return (pa->bitmap[loc.bitmap_num] & (1ULL << loc.bit)) != 0;
-// }
+bool
+flpa_is_page_allocated(FLPA const* pa, void* page)
+{
+    FLPA_FreePage* free_page = pa->free_list;
+    while (free_page != NULL) {
+        if (free_page == page) {
+            return false;
+        }
+        free_page = free_page->next;
+    }
+
+    return true;
+}
 
 // bool
 // is_page_num_allocated(FLPA const* pa, size_t page_num)

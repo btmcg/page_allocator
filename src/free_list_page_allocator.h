@@ -12,10 +12,10 @@ typedef struct FLPA_FreePage
 
 typedef struct FLPA
 {
-    FLPA_FreePage free_list; // head of the free list
-    void* memory_region;     // start of managed memory
-    size_t total_pages;      // how many pages are in my region
-    size_t free_pages;       // how many pages are currently free
+    FLPA_FreePage* free_list;   // head of the free list
+    void* memory_region;        // start of managed memory
+    size_t total_pages;         // how many pages are in my region
+    size_t free_pages;          // how many pages are currently free
 } FLPA;
 
 FLPA* flpa_create(void* mem, size_t size);

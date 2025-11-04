@@ -70,17 +70,19 @@ main(int /*argc*/, char** /*argv*/)
     // // size_t free_page = find_next_free_contiguous_pages(allocator, 0, 250);
     // // printf("%zu\n", free_page);
 
-    // // Use it
-    // void* page1 = flpa_page_alloc(allocator);
-    // printf("page1=%p, is_page_allocated=%d\n", page1, flpa_is_page_allocated(allocator, page1));
-    // flpa_info(allocator);
+    // Use it
+    void* page1 = flpa_page_alloc(allocator);
+    printf("page1=%p, is_page_allocated=%d\n", page1, flpa_is_page_allocated(allocator, page1));
+    flpa_info(allocator);
 
-    // void* page2 = flpa_page_alloc(allocator);
-    // printf("page2=%p, is_page_allocated=%d\n", page2, flpa_is_page_allocated(allocator, page2));
-    // flpa_info(allocator);
+    void* page2 = flpa_page_alloc(allocator);
+    printf("page2=%p, is_page_allocated=%d\n", page2, flpa_is_page_allocated(allocator, page2));
+    flpa_info(allocator);
 
-    // // flpa_page_free(allocator, page1);
-    // // flpa_info(allocator);
+    flpa_page_free(allocator, page1);
+    flpa_info(allocator);
+    printf("page1=%p, is_page_allocated=%d\n", page1, flpa_is_page_allocated(allocator, page1));
+    flpa_page_free(allocator, page1);
 
     // // flpa_page_free(allocator, page2);
     // // flpa_info(allocator);
