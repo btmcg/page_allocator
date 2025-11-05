@@ -46,6 +46,7 @@ add_project_arguments(cpp_args, language : 'c')
 src_files = files(
   'src/main.c',
   'src/bitmap_page_allocator.c',
+  'src/buddy_system_page_allocator.c',
   'src/free_list_page_allocator.c',
 )
 
