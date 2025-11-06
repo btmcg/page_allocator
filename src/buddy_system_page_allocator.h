@@ -27,6 +27,8 @@ typedef struct BSAllocator
 
     // bitmap to track which blocks are split
     uint8_t* split_bitmap;
+
+    int max_order;
 } BSAllocator;
 
 

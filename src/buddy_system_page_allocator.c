@@ -19,6 +19,46 @@ log2_pow2(size_t n)
     return order;
 }
 
+// get the page number (o to total_pages-1) from a page pointer
+static size_t
+get_page_num(BSAllocator* ba, void* page)
+{
+    return ((uintptr_t)page - (uintptr_t)ba->memory_region) / PAGE_SIZE;
+}
+
+static size_t
+get_parent_index(size_t child_index)
+{
+    return (child_index - 1) / 2;
+}
+
+// get the bitmap index for a leaf node (a 1-page block)
+static size_t
+get_leaf_index(BSAllocator* ba, void* page)
+{
+    size_t page_num = get_page_num(ba, page);
+    // the first (total_pages - 1) indices are for internal nodes
+    // the leaves start right after that
+    return (ba->total_pages - 1) + page_num;
+}
+
+
+// get the bitmap index for a node of any order
+static size_t
+get_node_index(BSAllocator* ba, void* page, int order)
+{
+    // 1. get the index of the *first leaf page* in this block
+    size_t index = get_leaf_index(ba, page);
+
+    // 2. ascend the tree 'order' times to get to the block's root
+    int levels_to_ascend = order;
+    while (levels_to_ascend > 0) {
+        index = get_parent_index(index);
+        --levels_to_ascend;
+    }
+    return index;
+}
+
 // the buddy of a block at address 'addr' of size 'size' is
 static void*
 find_buddy(BSAllocator* ba, void* addr, int order)
@@ -51,10 +91,9 @@ split_block(BSAllocator* ba, int order)
     BS_FreePage* block = ba->free_lists[order];
     ba->free_lists[order] = block->next;
 
-    // --- ADD THIS ---
-    // Mark the block we just took off the list as SPLIT
-    // We need a function to get index from (block, order)
-    // For now, let's assume we only track leaves
+    // 1. mark the parent block (of 'order') as split
+    size_t parent_index = get_node_index(ba, block, order);
+    ba->split_bitmap[parent_index] = 1;
 
     // calculate size of each half
     size_t half_size = (1UL << (order - 1)) * PAGE_SIZE;
@@ -65,49 +104,14 @@ split_block(BSAllocator* ba, int order)
     // second half is at address + half_size
     BS_FreePage* second_half = (BS_FreePage*)((uint8_t*)block + half_size);
 
+    // 2. mark the two new children (of order-1) as free
+    ba->split_bitmap[get_node_index(ba, first_half, order - 1)] = 0;
+    ba->split_bitmap[get_node_index(ba, second_half, order - 1)] = 0;
+
     // add both halves to order - 1 list
     first_half->next = second_half;
     second_half->next = ba->free_lists[order - 1];
     ba->free_lists[order - 1] = first_half;
-}
-
-// get the page number (o to total_pages-1) from a page pointer
-static size_t
-get_page_num(BSAllocator* ba, void* page)
-{
-    return ((uintptr_t)page - (uintptr_t)ba->memory_region) / PAGE_SIZE;
-}
-
-// get the bitmap index for a leaf node (a 1-page block)
-static size_t
-get_leaf_index(BSAllocator* ba, void* page)
-{
-    size_t page_num = get_page_num(ba, page);
-    // the first (total_pages - 1) indices are for internal nodes
-    // the leaves start right after that
-    return (ba->total_pages - 1) + page_num;
-}
-
-static size_t
-get_parent_index(size_t child_index)
-{
-    return (child_index - 1) / 2;
-}
-
-// get the bitmap index for a node of any order
-static size_t
-get_node_index(BSAllocator* ba, void* page, int order)
-{
-    // 1. get the index of the *first leaf page* in this block
-    size_t index = get_leaf_index(ba, page);
-
-    // 2. ascend the tree 'order' times to get to the block's root
-    int levels_to_ascend = order;
-    while (levels_to_ascend > 0) {
-        index = get_parent_index(index);
-        --levels_to_ascend;
-    }
-    return index;
 }
 
 // helper to remove a specific block from a free list.
@@ -157,6 +161,7 @@ bsa_create(void* mem, size_t size)
     // add block of block_pages, the rest is wasted
 
     ba->total_pages = block_pages;
+    ba->max_order = order;
 
     // a full binary tree with 'total_pages' leaves has (2 * total_pages
     // - 1) nodes. we need one bit for each node
@@ -280,7 +285,7 @@ bsa_page_free(BSAllocator* ba, void* page)
     ba->split_bitmap[page_index] = 0;
 
     // loop: try to coalesce blocks upwards
-    while (order < MAX_ORDER) {
+    while (order < ba->max_order) {
         // 1. find buddy
         void* buddy = find_buddy(ba, page, order);
 
