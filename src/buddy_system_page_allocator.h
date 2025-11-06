@@ -5,6 +5,7 @@
 #include <stddef.h>  // for size_t
 #include <stdint.h>
 
+// max order supported for allocator
 #define MAX_ORDER 10
 #define PAGE_SIZE 4096
 
@@ -25,9 +26,13 @@ typedef struct BSAllocator
     // etc.
     BS_FreePage* free_lists[MAX_ORDER + 1];
 
-    // bitmap to track which blocks are split
+    // binary tree that represents which blocks are fully free
+    //  0 means block is fully free
+    //  1 means block is free (if it's a leaf) or split and partially
+    //      allocated if it's a parent
     uint8_t* split_bitmap;
 
+    // max order for this specific allocator's memory region
     int max_order;
 } BSAllocator;
 
