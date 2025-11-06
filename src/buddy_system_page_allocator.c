@@ -19,13 +19,6 @@ log2_pow2(size_t n)
     return order;
 }
 
-// get block size for given order
-static size_t
-get_block_size(int order)
-{
-    return (1ul << order) * PAGE_SIZE;
-}
-
 // the buddy of a block at address 'addr' of size 'size' is
 static void*
 find_buddy(BSAllocator* ba, void* addr, int order)
@@ -78,11 +71,6 @@ split_block(BSAllocator* ba, int order)
     ba->free_lists[order - 1] = first_half;
 }
 
-// merge with buddy
-static void
-merge_blocks(void* addr, int order)
-{}
-
 // get the page number (o to total_pages-1) from a page pointer
 static size_t
 get_page_num(BSAllocator* ba, void* page)
@@ -104,6 +92,22 @@ static size_t
 get_parent_index(size_t child_index)
 {
     return (child_index - 1) / 2;
+}
+
+// get the bitmap index for a node of any order
+static size_t
+get_node_index(BSAllocator* ba, void* page, int order)
+{
+    // 1. get the index of the *first leaf page* in this block
+    size_t index = get_leaf_index(ba, page);
+
+    // 2. ascend the tree 'order' times to get to the block's root
+    int levels_to_ascend = order;
+    while (levels_to_ascend > 0) {
+        index = get_parent_index(index);
+        --levels_to_ascend;
+    }
+    return index;
 }
 
 // helper to remove a specific block from a free list.
@@ -195,9 +199,27 @@ bsa_page_alloc(BSAllocator* ba)
         BS_FreePage* page = ba->free_lists[0];
         ba->free_lists[0] = ba->free_lists[0]->next;
 
-        // mark this page as allocated
+        // mark this page and all its parents as "split"
         size_t index = get_leaf_index(ba, page);
-        ba->split_bitmap[index] = 1;
+        while (true) {
+            if (ba->split_bitmap[index] == 1) {
+                // this parent is already marked as split (because it's
+                // *other* child is allocated), so all ancestors above
+                // it are also already split. we can stop
+                break;
+            }
+
+            // mark this node as split
+            ba->split_bitmap[index] = 1;
+
+            if (index == 0) {
+                // we just marked the root (index 0). we are done
+                break;
+            }
+
+            // move up to the parent
+            index = get_parent_index(index);
+        }
 
         return page;
     }
@@ -216,9 +238,27 @@ bsa_page_alloc(BSAllocator* ba)
             BS_FreePage* page = ba->free_lists[0];
             ba->free_lists[0] = ba->free_lists[0]->next;
 
-            // mark this page as allocated
+            // mark this page and all its parents as "split"
             size_t index = get_leaf_index(ba, page);
-            ba->split_bitmap[index] = 1;
+            while (true) {
+                if (ba->split_bitmap[index] == 1) {
+                    // this parent is already marked as split (because it's
+                    // *other* child is allocated), so all ancestors above
+                    // it are also already split. we can stop
+                    break;
+                }
+
+                // mark this node as split
+                ba->split_bitmap[index] = 1;
+
+                if (index == 0) {
+                    // we just marked the root (index 0). we are done
+                    break;
+                }
+
+                // move up to the parent
+                index = get_parent_index(index);
+            }
 
             return page;
         }
@@ -241,19 +281,11 @@ bsa_page_free(BSAllocator* ba, void* page)
 
     // loop: try to coalesce blocks upwards
     while (order < MAX_ORDER) {
-
         // 1. find buddy
         void* buddy = find_buddy(ba, page, order);
 
         // 2. check if buddy is free
-        size_t buddy_index = 0;
-        if (order == 0) {
-            buddy_index = get_leaf_index(ba, buddy);
-        } else {
-            // this is the hard part - getting the index for an internal
-            // node. skip for now and just handle the leaf merge
-            break;
-        }
+        size_t buddy_index = get_node_index(ba, buddy, order);
 
         if (ba->split_bitmap[buddy_index] == 1) {
             // buddy is in use, stop merging
