@@ -100,6 +100,10 @@ main(int /*argc*/, char** /*argv*/)
         return 1;
     }
 
+    bsa_page_free(allocator, page1);
+
+    bsa_info(allocator);
+
     bsa_destroy(allocator);
     free(memory_region);
 
