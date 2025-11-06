@@ -15,8 +15,8 @@ typedef struct BS_FreePage
 
 typedef struct BSAllocator
 {
-    void* memory_region;        // start of managed memory
-    size_t total_pages;         // how many pages are in my region
+    void* memory_region; // start of managed memory
+    size_t total_pages;  // how many pages are in my region
 
     // array of free lists - one for each order
     // free_lists[0] = list of 1 page blocks
@@ -32,7 +32,6 @@ typedef struct BSAllocator
 } BSAllocator;
 
 
-
 BSAllocator* bsa_create(void* mem, size_t size);
 
 void bsa_destroy(BSAllocator*);
@@ -42,5 +41,9 @@ void* bsa_page_alloc(BSAllocator*);
 
 // free allocated pages
 void bsa_page_free(BSAllocator*, void* page);
+
+// TODO
+void* bsa_alloc_by_size(BSAllocator*, size_t bytes);
+
 
 void bsa_info(BSAllocator const*);

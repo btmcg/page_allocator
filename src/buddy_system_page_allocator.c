@@ -272,6 +272,13 @@ bsa_page_alloc(BSAllocator* ba)
     return NULL;
 }
 
+void*
+bsa_alloc_by_size(BSAllocator*, size_t)
+{
+    // TODO
+    return NULL;
+}
+
 void
 bsa_page_free(BSAllocator* ba, void* page)
 {
