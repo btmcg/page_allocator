@@ -85,6 +85,7 @@ main(int /*argc*/, char** /*argv*/)
     // flpa_page_free(allocator, page1);
 
 
+    // buddy allocator
     size_t memory_size = (1 << 20);
     void* memory_region = malloc(memory_size);
     BSAllocator* allocator = bsa_create(memory_region, memory_size);
