@@ -28,9 +28,19 @@ get_block_size(int order)
 
 // the buddy of a block at address 'addr' of size 'size' is
 static void*
-find_buddy(void* addr, size_t size)
+find_buddy(BSAllocator* ba, void* addr, int order)
 {
-    return (void*)((uintptr_t)addr ^ size);
+    // 1. calculate the size of the block in bytes
+    size_t block_size_bytes = (1UL << order) * PAGE_SIZE;
+
+    // 2. get the offset of 'addr' from the start of the whole region
+    uintptr_t offset = (uintptr_t)addr - (uintptr_t)ba->memory_region;
+
+    // 3. xor the offset with the block size to get the buddy's offset
+    uintptr_t buddy_offset = offset ^ block_size_bytes;
+
+    // 4. return the buddy's full address
+    return (void*)((uintptr_t)ba->memory_region + buddy_offset);
 }
 
 // split a block into 2 buddies
@@ -93,6 +103,25 @@ bsa_create(void* mem, size_t size)
     // add block of block_pages, the rest is wasted
 
     ba->total_pages = block_pages;
+
+    // a full binary tree with 'total_pages' leaves has (2 * total_pages
+    // - 1) nodes. we need one bit for each node
+    size_t tree_nodes = (2 * ba->total_pages) - 1;
+
+    // allocate memory for the bitmap, rounded up to the nearest byte.
+    // calloc initializes all bits to 0 (free), which is perfect
+    // instead, use the fast to code but wasteful alternative: allocate
+    // a while byte for every node
+    ba->split_bitmap = calloc(tree_nodes, sizeof(uint8_t));
+    if (ba->split_bitmap == NULL) {
+        fprintf(stderr, "out of memory for bitmap\n");
+        free(ba);
+        return NULL;
+    }
+
+    // the root node (the big block) is at index 0
+    // since it's on the free list, it's bit is 0, which calloc did for
+    // us
 
     // which order/free_list should this block belong to?
     ba->free_lists[order] = (BS_FreePage*)mem;
