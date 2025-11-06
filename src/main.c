@@ -85,12 +85,14 @@ main(int /*argc*/, char** /*argv*/)
     // flpa_page_free(allocator, page1);
 
 
-    size_t memory_size = 1024 * 1000;
+    size_t memory_size = (1 << 20);
     void* memory_region = malloc(memory_size);
     BSAllocator* allocator = bsa_create(memory_region, memory_size);
     if (allocator == NULL) {
         return 1;
     }
+
+    bsa_info(allocator);
 
     void* page1 = bsa_page_alloc(allocator);
     if (page1 == NULL) {

@@ -29,6 +29,8 @@ typedef struct BSAllocator
     uint8_t* split_bitmap;
 } BSAllocator;
 
+
+
 BSAllocator* bsa_create(void* mem, size_t size);
 
 void bsa_destroy(BSAllocator*);
@@ -38,3 +40,5 @@ void* bsa_page_alloc(BSAllocator*);
 
 // free allocated pages
 void bsa_page_free(BSAllocator*, void* page);
+
+void bsa_info(BSAllocator const*);

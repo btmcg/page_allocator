@@ -8,12 +8,6 @@
 #define PAGE_SIZE       4096
 #define BITS_PER_UINT64 64
 
-static bool
-is_power_2(size_t n)
-{
-    return (n != 0) && (n & (n - 1)) == 0;
-}
-
 // calc log2 of a power of 2
 static int
 log2_pow2(size_t n)
@@ -32,49 +26,77 @@ get_block_size(int order)
     return (1ul << order) * PAGE_SIZE;
 }
 
-// xor to find buddy address
+// the buddy of a block at address 'addr' of size 'size' is
 static void*
-find_buddy(void* addr, int order)
+find_buddy(void* addr, size_t size)
 {
-    return NULL;
+    return (void*)((uintptr_t)addr ^ size);
 }
 
 // split a block into 2 buddies
 static void
-split_block(int order)
+split_block(BSAllocator* ba, int order)
 {
+    if (order == 0) {
+        return;
+    }
+
+    if (ba->free_lists[order] == NULL) {
+        return;
+    }
+
+    BS_FreePage* block = ba->free_lists[order];
+    ba->free_lists[order] = block->next;
+
+    // calculate size of each half
+    size_t half_size = (1UL << (order - 1)) * PAGE_SIZE;
+
+    // first half stays at same address
+    BS_FreePage* first_half = block;
+
+    // second half is at address + half_size
+    BS_FreePage* second_half = (BS_FreePage*)((uint8_t*)block + half_size);
+
+    // add both halves to order - 1 list
+    first_half->next = second_half;
+    second_half->next = ba->free_lists[order - 1];
+    ba->free_lists[order - 1] = first_half;
 }
 
 // merge with buddy
 static void
 merge_blocks(void* addr, int order)
-{
-}
+{}
 
 BSAllocator*
 bsa_create(void* mem, size_t size)
 {
-    if (!is_power_2(size)) {
-        fprintf(stderr, "size must be a power of 2\n");
-        return NULL;
-    }
-
     BSAllocator* ba = malloc(sizeof(BSAllocator));
     if (!ba) {
         fprintf(stderr, "out of memory\n");
         return NULL;
     }
     ba->memory_region = mem;
-    ba->total_pages = size / PAGE_SIZE;
 
     for (int i = 0; i <= MAX_ORDER; ++i) {
         ba->free_lists[i] = NULL;
     }
 
-    // printf("log2_pow2(%zu)=%d\n", ba->total_pages, log2_pow2(ba->total_pages));
+    // find largest power of 2 that fits
+    int total_pages = size / PAGE_SIZE;
+    int order = log2_pow2(total_pages);
+    int block_pages = 1UL << order;
+    if (block_pages > total_pages) {
+        --order; // too big, go down 1
+        block_pages = 1UL << order;
+    }
+    // add block of block_pages, the rest is wasted
+
+    ba->total_pages = block_pages;
+
     // which order/free_list should this block belong to?
-    int order = log2_pow2(ba->total_pages);
     ba->free_lists[order] = (BS_FreePage*)mem;
+    ba->free_lists[order]->next = NULL;
 
     return ba;
 }
@@ -89,10 +111,39 @@ bsa_destroy(BSAllocator* ba)
 void*
 bsa_page_alloc(BSAllocator* ba)
 {
+    // we have a free page, take it
+    if (ba->free_lists[0] != NULL) {
+        BS_FreePage* page = ba->free_lists[0];
+        ba->free_lists[0] = ba->free_lists[0]->next;
+        return page;
+    }
+
+    // no free pages, need to split a larger block
+    // find the smallest order that has a free block
+    for (int order = 1; order <= MAX_ORDER; ++order) {
+        if (ba->free_lists[order] != NULL) {
+            // split down to order 0
+            while (order > 0) {
+                split_block(ba, order);
+                --order;
+            }
+
+            // now we should have a page in free_lists[0]
+            BS_FreePage* page = ba->free_lists[0];
+            ba->free_lists[0] = ba->free_lists[0]->next;
+            return page;
+        }
+    }
+
     return NULL;
 }
 
 void
 bsa_page_free(BSAllocator* ba, void* page)
+{}
+
+void
+bsa_info(BSAllocator const* ba)
 {
+    printf("BSAllocator(memory_region=%p,total_pages=%zu)\n", ba->memory_region, ba->total_pages);
 }
